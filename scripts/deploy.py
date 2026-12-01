@@ -196,7 +196,7 @@ def install(root, args):
         "name": args.name or old_config.get("name", APP),
         "codex_home": str(Path(args.codex_home or old_config.get("codex_home", "~/.codex")).expanduser().resolve()),
         "timezone": args.timezone or old_config.get("timezone", "America/Los_Angeles"),
-        "minutes": args.redeem_before_minutes or old_config.get("minutes", 1),
+        "minutes": args.redeem_before_minutes or old_config.get("minutes", 2),
     }
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,90}", config["name"]):
         raise DeploymentError("--name 必须是有效 Docker 容器名（不超过 91 个字符）。")
@@ -327,7 +327,7 @@ def main():
     install_parser.add_argument("--name", help="容器名，默认 codex-limit-auto-reset")
     install_parser.add_argument("--codex-home", help="Codex 登录目录，默认 ~/.codex")
     install_parser.add_argument("--timezone", help="提醒时区，默认 America/Los_Angeles")
-    install_parser.add_argument("--redeem-before-minutes", type=int, help="过期前多少分钟兑换，默认 1")
+    install_parser.add_argument("--redeem-before-minutes", type=int, help="过期前多少分钟兑换，默认 2")
     install_parser.add_argument("--image", help="使用指定镜像，省略则构建当前源码")
     install_parser.add_argument("--no-login", action="store_true", help="缺少文件登录凭据时退出，不启动设备码登录")
     install_parser.add_argument("--health-timeout", type=int, default=45, help="启动后等待额度检查成功的秒数，默认 45")

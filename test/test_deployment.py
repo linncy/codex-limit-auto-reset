@@ -127,7 +127,7 @@ class DeploymentTests(unittest.TestCase):
         start = next(i for i,c in enumerate(calls) if "--detach" in c)
         self.assertLess(check, start)
         self.assertIn("unless-stopped", calls[start])
-        self.assertIn("REDEEM_BEFORE_MINUTES=1", calls[start])
+        self.assertIn("REDEEM_BEFORE_MINUTES=2", calls[start])
         self.assertIn("--user", calls[start])
         self.assertEqual(json.loads((self.credentials / "auth.json").read_text()), {"test":"keep credentials"})
         self.assertTrue((self.root / "uninstall.sh").is_file())

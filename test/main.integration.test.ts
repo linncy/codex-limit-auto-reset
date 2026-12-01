@@ -16,7 +16,7 @@ it.each([
   const server = join(directory, "mock-codex.mjs");
   const requests = join(directory, "requests.jsonl");
   const state = join(directory, "state.json");
-  const expiresAt = Math.floor(Date.now() / 1000) + 61;
+  const expiresAt = Math.floor(Date.now() / 1000) + 121;
   const previousKey = "42e61f48-2a63-4080-b254-b367047e28e4";
   const notifications: Array<{ token: string; text: string }> = [];
   const chirpy = createServer((request, response) => {
@@ -67,7 +67,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       },
     }; break;
     case "account/rateLimitResetCredit/consume":
-      if (Date.now() < expiresAt * 1000 - 60000 || Date.now() >= expiresAt * 1000) {
+      if (Date.now() < expiresAt * 1000 - 120000 || Date.now() >= expiresAt * 1000) {
         throw Error("Redemption outside the permitted window");
       }
       result = { outcome: process.env.MOCK_OUTCOME || (redeemed ? "alreadyRedeemed" : "reset") };
@@ -85,7 +85,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     env: {
       ...process.env,
       CODEX_BIN: server,
-      REDEEM_BEFORE_MINUTES: "1",
+      REDEEM_BEFORE_MINUTES: "2",
       STATE_FILE: state,
       CHIRPY_URL: `http://127.0.0.1:${address.port}/send_text`,
       CHIRPY_TOKEN: "integration-test-token",
@@ -122,7 +122,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
           .map((line) => JSON.parse(line));
         const consume = calls.filter((call) => call.method === "account/rateLimitResetCredit/consume");
         expect(consume).toHaveLength(1);
-        expect(consume[0].time).toBeGreaterThanOrEqual(consume[0].expiresAt * 1000 - 60_000);
+        expect(consume[0].time).toBeGreaterThanOrEqual(consume[0].expiresAt * 1000 - 120_000);
         expect(consume[0].time).toBeLessThan(consume[0].expiresAt * 1000);
         if (scenario !== "nothing-to-reset")
           expect(consume[0].params.idempotencyKey).toBe(saved["integration-credit"].idempotencyKey);

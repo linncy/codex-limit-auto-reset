@@ -22,7 +22,7 @@ RUN apt-get update \
 RUN npm install --global @openai/codex@0.144.1
 
 ENV CODEX_HOME=/data/codex
-ENV REDEEM_BEFORE_MINUTES=1
+ENV REDEEM_BEFORE_MINUTES=2
 ENV STATE_FILE=/data/codex/.limit-auto-reset-state.json
 
 WORKDIR /app

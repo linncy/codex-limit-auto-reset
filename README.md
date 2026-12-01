@@ -1,16 +1,16 @@
 # codex-limit-auto-reset
 
-A small tool that monitors Codex rate-limit reset credits, sends Chirpy expiry reminders, and automatically applies a reset **1 minute before each credit expires**.
+A small tool that monitors Codex rate-limit reset credits, sends Chirpy expiry reminders, and automatically applies a reset **2 minutes before each credit expires**.
 
 ## Scheduling and request frequency
 
 - On startup, read the available credits and their expiry times.
 - After a successful check, log the available credit count and the next check time in UTC. This confirms the account query succeeded and the local timer is waiting.
-- Wait locally until `expiresAt - 60 seconds`. Do not redeem before that deadline.
+- Wait locally until `expiresAt - 120 seconds`. Do not redeem before that deadline.
 - Rescan for new credits once every 6 hours, or sooner when a known credit reaches a reminder or redemption deadline. There are no account requests while the local timer waits.
-- If started within the final 1 minute, attempt the reset immediately. Never send a redemption for an expired credit.
-- If the server returns `nothingToReset` or `noCredit`, retry every 30 seconds only while the credit remains valid. Successful resets are followed by a fresh account-limit read.
-- After network or process failures, reconnect with exponential backoff from 1 minute to 6 hours. Known pending deadlines shorten the wait; inside the final 1 minute, retry every 30 seconds.
+- If started within the final 2 minutes, attempt the reset immediately. Never send a redemption for an expired credit.
+- If the server returns `nothingToReset` or `noCredit`, retry every 20 seconds only while the credit remains valid. Successful resets are followed by a fresh account-limit read.
+- After network or process failures, reconnect with exponential backoff from 1 minute to 6 hours. Known pending deadlines shorten the wait; inside the final 2 minutes, retry every 20 seconds.
 - Persist each request's idempotency key before sending it. Ambiguous failures reuse the same key, including after a restart and when the credit is temporarily missing or reported as redeeming/redeemed; definitive non-redemptions start a new logical attempt. Completed credits are not retried against stale account data.
 
 ## Chirpy reminders and reset results
@@ -46,7 +46,7 @@ bash install.sh \
   --install-dir "$HOME/.local/share/codex-limit-auto-reset" \
   --codex-home "$HOME/.codex" \
   --timezone Asia/Shanghai \
-  --redeem-before-minutes 1
+  --redeem-before-minutes 2
 ```
 
 | 参数 | 含义 |
@@ -55,7 +55,7 @@ bash install.sh \
 | `--codex-home DIR` | 凭据目录，默认 `~/.codex`；容器以执行脚本用户的 UID/GID 读写，自动刷新的凭据保存在此处 |
 | `--name NAME` | 容器名，默认 `codex-limit-auto-reset` |
 | `--timezone ZONE` | Chirpy 提醒时区，默认 `America/Los_Angeles` |
-| `--redeem-before-minutes N` | 到期前 N 分钟开始兑换，默认 1 |
+| `--redeem-before-minutes N` | 到期前 N 分钟开始兑换，默认 2 |
 | `--image IMAGE` | 使用已有镜像；本地不存在则拉取。省略时构建源码，可用于指定版本或离线部署 |
 | `--no-login` | 无 `auth.json` 时退出，适合预先复制凭据后的无人值守安装 |
 | `--health-timeout N` | 启动后等待账户检查成功的秒数，默认 45 |
@@ -117,7 +117,7 @@ docker run -d \
   --name codex-limit-auto-reset \
   --restart unless-stopped \
   -v "$HOME/.codex:/data/codex" \
-  -e REDEEM_BEFORE_MINUTES=1 \
+  -e REDEEM_BEFORE_MINUTES=2 \
   codex-limit-auto-reset:local
 ```
 
@@ -151,7 +151,7 @@ The following environment variables are available:
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `REDEEM_BEFORE_MINUTES` | `1` | Minutes before expiration to start redeeming |
+| `REDEEM_BEFORE_MINUTES` | `2` | Minutes before expiration to start redeeming |
 | `CODEX_BIN` | `codex` | Codex CLI command or path |
 | `STATE_FILE` | `.reset-state.json` | Persistent request state; Docker uses `/data/codex/.limit-auto-reset-state.json` |
 | `NOTIFICATION_STATE_FILE` | `${STATE_FILE}.notifications.sqlite` | Persistent reminder history and delivery queue; Docker persists it in the same credentials mount |
@@ -159,7 +159,7 @@ The following environment variables are available:
 | `CHIRPY_URL` | Bundled endpoint | Optional endpoint override, also used for local integration tests |
 | `CHIRPY_TOKEN` | Bundled token | Optional token override |
 
-Local runs also load variables from a `.env` file in the project root, which sets `REDEEM_BEFORE_MINUTES=1`. Explicit environment variables take precedence.
+Local runs also load variables from a `.env` file in the project root, which sets `REDEEM_BEFORE_MINUTES=2`. Explicit environment variables take precedence.
 
 ## Development
 

@@ -17,7 +17,7 @@ const credit = (overrides: Partial<Credit> = {}): Credit => ({
   status: "available",
   resetType: "codexRateLimits",
   grantedAt: NOW / 1000 - 86_400,
-  expiresAt: NOW / 1000 + 60,
+  expiresAt: NOW / 1000 + 120,
   ...overrides,
 });
 const snapshot = (...credits: Credit[]): RateLimitCredits => ({
@@ -50,7 +50,7 @@ const harness = (response = snapshot(credit())) => {
   };
   const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const check = (notifications?: ResetNotifications) =>
-    checkCredits({ client, store, redeemBeforeMinutes: 1, logger, ...(notifications ? { notifications } : {}) });
+    checkCredits({ client, store, redeemBeforeMinutes: 2, logger, ...(notifications ? { notifications } : {}) });
   return { client, entries, store, logger, check };
 };
 
@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("one-minute redemption window", () => {
+describe("two-minute redemption window", () => {
   it("does not redeem even one millisecond before the deadline", async () => {
     vi.setSystemTime(NOW - 1);
     const h = harness();
@@ -68,7 +68,7 @@ describe("one-minute redemption window", () => {
     expect(h.client.consumeCredit).not.toHaveBeenCalled();
   });
 
-  it("redeems exactly at the one-minute boundary and reads updated limits", async () => {
+  it("redeems exactly at the two-minute boundary and reads updated limits", async () => {
     const h = harness();
     expect(await h.check()).toBe(RESCAN_INTERVAL_MS);
     expect(h.client.consumeCredit).toHaveBeenCalledOnce();
@@ -78,7 +78,7 @@ describe("one-minute redemption window", () => {
     expect(h.entries.get("credit-1")?.completed).toBe(true);
   });
 
-  it("catches up when started within the final minute", async () => {
+  it("catches up when started within the final two minutes", async () => {
     vi.setSystemTime(NOW + 30_000);
     const h = harness();
     await h.check();
@@ -102,7 +102,7 @@ describe("one-minute redemption window", () => {
     const h = harness();
     vi.mocked(h.store.put).mockImplementation(async (id, value) => {
       h.entries.set(id, value);
-      vi.setSystemTime(NOW + 60_000);
+      vi.setSystemTime(NOW + 120_000);
     });
     await h.check();
     expect(h.client.consumeCredit).not.toHaveBeenCalled();
@@ -127,6 +127,20 @@ describe("one-minute redemption window", () => {
 });
 
 describe("redemption outcomes", () => {
+  it("retries failed redemptions after exactly 20 seconds throughout the two-minute window", async () => {
+    const h = harness();
+    h.client.consumeCredit.mockResolvedValue({ outcome: "nothingToReset" });
+    expect(RETRY_INTERVAL_MS).toBe(20_000);
+    for (let elapsed = 0; elapsed < 120_000; elapsed += 20_000) {
+      vi.setSystemTime(NOW + elapsed);
+      expect(await h.check()).toBe(20_000);
+    }
+    vi.setSystemTime(NOW + 120_000);
+    expect(await h.check()).toBe(RESCAN_INTERVAL_MS);
+    expect(h.client.consumeCredit).toHaveBeenCalledTimes(6);
+    expect(new Set(h.client.consumeCredit.mock.calls.map((call) => call[1])).size).toBe(6);
+  });
+
   it.each([
     "reset",
     "alreadyRedeemed",
@@ -138,7 +152,7 @@ describe("redemption outcomes", () => {
     const notifications = { reminders: vi.fn(() => Infinity), result: vi.fn() };
     await h.check(notifications);
     expect(notifications.result).toHaveBeenCalledWith(
-      { id: "credit-1", expiresAtMs: NOW + 60_000 },
+      { id: "credit-1", expiresAtMs: NOW + 120_000 },
       expect.any(String),
       outcome,
       expect.any(Object),
@@ -232,7 +246,7 @@ describe("redemption outcomes", () => {
     h.client.consumeCredit.mockRejectedValueOnce(Error("timed out"));
     await expect(h.check()).rejects.toThrow("timed out");
     h.client.readCredits.mockResolvedValue(snapshot());
-    vi.setSystemTime(NOW + 60_000);
+    vi.setSystemTime(NOW + 120_000);
     expect(await h.check()).toBe(RESCAN_INTERVAL_MS);
     expect(h.client.consumeCredit).toHaveBeenCalledOnce();
   });
@@ -249,9 +263,9 @@ describe("redemption outcomes", () => {
   it("stops retrying at expiry instead of sending a late redemption", async () => {
     const h = harness();
     h.client.consumeCredit.mockResolvedValueOnce({ outcome: "nothingToReset" });
-    vi.setSystemTime(NOW + 50_000);
+    vi.setSystemTime(NOW + 110_000);
     expect(await h.check()).toBe(10_000);
-    vi.setSystemTime(NOW + 60_000);
+    vi.setSystemTime(NOW + 120_000);
     expect(await h.check()).toBe(RESCAN_INTERVAL_MS);
     expect(h.client.consumeCredit).toHaveBeenCalledOnce();
   });
@@ -296,7 +310,7 @@ describe("request frequency and recovery", () => {
     await runMonitor({
       createClient: () => h.client,
       store: h.store,
-      redeemBeforeMinutes: 1,
+      redeemBeforeMinutes: 2,
       logger: h.logger,
       signal: controller.signal,
       sleep: async (ms) => {
@@ -312,13 +326,13 @@ describe("request frequency and recovery", () => {
   });
 
   it("uses a local timer for a known deadline without intervening server requests", async () => {
-    const h = harness(snapshot(credit({ expiresAt: NOW / 1000 + 65 })));
+    const h = harness(snapshot(credit({ expiresAt: NOW / 1000 + 125 })));
     const controller = new AbortController();
     const waits: number[] = [];
     await runMonitor({
       createClient: () => h.client,
       store: h.store,
-      redeemBeforeMinutes: 1,
+      redeemBeforeMinutes: 2,
       logger: h.logger,
       signal: controller.signal,
       sleep: async (ms) => {
@@ -343,7 +357,7 @@ describe("request frequency and recovery", () => {
     await runMonitor({
       createClient: () => h.client,
       store: h.store,
-      redeemBeforeMinutes: 1,
+      redeemBeforeMinutes: 2,
       logger: h.logger,
       signal: controller.signal,
       sleep: async (ms) => {
@@ -356,16 +370,16 @@ describe("request frequency and recovery", () => {
   });
 
   it("keeps retries within the known redemption window after a server failure", async () => {
-    const h = harness(snapshot(credit({ expiresAt: NOW / 1000 + 80 })));
+    const h = harness(snapshot(credit({ expiresAt: NOW / 1000 + 140 })));
     h.client.readCredits
-      .mockResolvedValueOnce(snapshot(credit({ expiresAt: NOW / 1000 + 80 })))
+      .mockResolvedValueOnce(snapshot(credit({ expiresAt: NOW / 1000 + 140 })))
       .mockRejectedValueOnce(Error("offline"));
     const controller = new AbortController();
     const waits: number[] = [];
     await runMonitor({
       createClient: () => h.client,
       store: h.store,
-      redeemBeforeMinutes: 1,
+      redeemBeforeMinutes: 2,
       logger: h.logger,
       signal: controller.signal,
       sleep: async (ms) => {
@@ -381,7 +395,7 @@ describe("request frequency and recovery", () => {
     const h = harness();
     h.entries.set("credit-1", {
       idempotencyKey: "42e61f48-2a63-4080-b254-b367047e28e4",
-      expiresAtMs: NOW + 60_000,
+      expiresAtMs: NOW + 120_000,
       completed: false,
     });
     h.client.initialize.mockRejectedValue(Error("offline"));
@@ -390,7 +404,7 @@ describe("request frequency and recovery", () => {
     await runMonitor({
       createClient: () => h.client,
       store: h.store,
-      redeemBeforeMinutes: 1,
+      redeemBeforeMinutes: 2,
       signal: controller.signal,
       logger: h.logger,
       sleep,
@@ -406,7 +420,7 @@ describe("request frequency and recovery", () => {
     await runMonitor({
       createClient: () => h.client,
       store: h.store,
-      redeemBeforeMinutes: 1,
+      redeemBeforeMinutes: 2,
       signal: controller.signal,
       logger: h.logger,
       sleep,
@@ -422,7 +436,7 @@ describe("request frequency and recovery", () => {
     await runMonitor({
       createClient: () => h.client,
       store: h.store,
-      redeemBeforeMinutes: 1,
+      redeemBeforeMinutes: 2,
       logger: h.logger,
       signal: controller.signal,
       sleep: async () => {

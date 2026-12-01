@@ -7,7 +7,7 @@ import type { ResetNotifications } from "./reset-notifications.ts";
 import { REMINDER_HOURS } from "./reset-notifications.ts";
 
 export const RESCAN_INTERVAL_MS = 6 * 60 * 60 * 1000;
-export const RETRY_INTERVAL_MS = 30_000;
+export const RETRY_INTERVAL_MS = 20_000;
 export const INITIAL_BACKOFF_MS = 60_000;
 
 type Client = ReturnType<typeof createCodexClient>;
@@ -120,7 +120,7 @@ export const checkCredits = async ({
       // next time, rather than replaying a cached unsuccessful result.
       await store.remove(credit.id);
       logger.error(
-        `Credit ${credit.id}: reset FAILED (${outcome}); retrying in 30 seconds while the credit remains valid.`,
+        `Credit ${credit.id}: reset FAILED (${outcome}); retrying in ${RETRY_INTERVAL_MS / 1000} seconds while the credit remains valid.`,
       );
       return Math.max(1, Math.min(RETRY_INTERVAL_MS, reminderDelay, credit.expiresAtMs - now()));
     }

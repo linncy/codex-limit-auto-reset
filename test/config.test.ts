@@ -3,7 +3,7 @@ import { parseConfig } from "../src/config.ts";
 
 describe("parseConfig", () => {
   it("applies defaults when nothing is set", () => {
-    expect(parseConfig({})).toEqual({ CODEX_BIN: "codex", REDEEM_BEFORE_MINUTES: 1, STATE_FILE: ".reset-state.json" });
+    expect(parseConfig({})).toEqual({ CODEX_BIN: "codex", REDEEM_BEFORE_MINUTES: 2, STATE_FILE: ".reset-state.json" });
   });
 
   it("parses values from the environment", () => {

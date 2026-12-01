@@ -94,7 +94,7 @@ describe("expiry reminders", () => {
     store.delivered(pending?.event.id as string, currentTime);
     currentTime += 30_000;
     notifier().reminders(usage(20), [credit, other]);
-    expect(store.pending(currentTime)?.event.creditId).toBe(other.id);
+    expect(store.pending(currentTime)?.event).toMatchObject({ creditId: other.id });
   });
 });
 

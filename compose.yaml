@@ -6,5 +6,6 @@ services:
     restart: unless-stopped
     environment:
       REDEEM_BEFORE_MINUTES: "2"
+      WEEKLY_RESET_MODE: "${WEEKLY_RESET_MODE:-auto}"
     volumes:
       - ${HOME}/.codex:/data/codex

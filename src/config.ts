@@ -1,8 +1,12 @@
 import { z } from "zod";
 
+const weeklyResetMode = z.enum(["off", "observe", "auto"]);
+export type WeeklyResetMode = z.infer<typeof weeklyResetMode>;
+
 const configSchema = z.object({
   CODEX_BIN: z.string().min(1).default("codex"),
   REDEEM_BEFORE_MINUTES: z.coerce.number().int().min(1).default(2),
+  WEEKLY_RESET_MODE: weeklyResetMode.default("auto"),
   STATE_FILE: z.string().min(1).default(".reset-state.json"),
   NOTIFICATION_STATE_FILE: z.string().min(1).optional(),
   NOTIFICATION_TIMEZONE: z

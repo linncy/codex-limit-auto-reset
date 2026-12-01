@@ -17,6 +17,7 @@ export const rpcMessageSchema = z.xor([
       error: z.object({
         code: z.int(),
         message: z.string(),
+        data: z.json().optional(),
       }),
     })
     .transform((message) => ({

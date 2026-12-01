@@ -46,8 +46,8 @@ const createHarness = () => {
     respond: (id: number, result: unknown) => {
       stdout.write(`${JSON.stringify({ id, result })}\n`);
     },
-    respondError: (id: number, code: number, message: string) => {
-      stdout.write(`${JSON.stringify({ id, error: { code, message } })}\n`);
+    respondError: (id: number, code: number, message: string, data?: unknown) => {
+      stdout.write(`${JSON.stringify({ id, error: { code, message, data } })}\n`);
     },
     breakStdin: () => stdin.emit("error", Error("broken pipe")),
   };
@@ -129,6 +129,15 @@ describe("createCodexClient", () => {
     await harness.line(0);
     harness.breakStdin();
     await expect(reading).rejects.toThrow("broken pipe");
+  });
+
+  it("preserves rate-limit status and Retry-After metadata from an RPC error", async () => {
+    const harness = createHarness();
+    const reading = harness.client.readCredits();
+    const expected = expect(reading).rejects.toMatchObject({ httpStatus: 429, retryAfterMs: 180_000 });
+    await harness.line(0);
+    harness.respondError(1, -32603, "Unable to read quota", { status: 429, headers: { "Retry-After": "180" } });
+    await expected;
   });
 
   it("refreshAccount rejects when logged out", async () => {

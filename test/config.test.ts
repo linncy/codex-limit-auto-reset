@@ -3,14 +3,22 @@ import { parseConfig } from "../src/config.ts";
 
 describe("parseConfig", () => {
   it("applies defaults when nothing is set", () => {
-    expect(parseConfig({})).toEqual({ CODEX_BIN: "codex", REDEEM_BEFORE_MINUTES: 2, STATE_FILE: ".reset-state.json" });
+    expect(parseConfig({})).toEqual({
+      CODEX_BIN: "codex",
+      REDEEM_BEFORE_MINUTES: 2,
+      STATE_FILE: ".reset-state.json",
+      WEEKLY_RESET_MODE: "auto",
+    });
   });
 
   it("parses values from the environment", () => {
-    expect(parseConfig({ CODEX_BIN: "/usr/local/bin/codex", REDEEM_BEFORE_MINUTES: "3" })).toEqual({
+    expect(
+      parseConfig({ CODEX_BIN: "/usr/local/bin/codex", REDEEM_BEFORE_MINUTES: "3", WEEKLY_RESET_MODE: "observe" }),
+    ).toEqual({
       CODEX_BIN: "/usr/local/bin/codex",
       REDEEM_BEFORE_MINUTES: 3,
       STATE_FILE: ".reset-state.json",
+      WEEKLY_RESET_MODE: "observe",
     });
   });
 
@@ -22,5 +30,9 @@ describe("parseConfig", () => {
   it("rejects an invalid REDEEM_BEFORE_MINUTES", () => {
     expect(() => parseConfig({ REDEEM_BEFORE_MINUTES: "0" })).toThrow();
     expect(() => parseConfig({ REDEEM_BEFORE_MINUTES: "abc" })).toThrow();
+  });
+
+  it("rejects ambiguous weekly reset modes", () => {
+    expect(() => parseConfig({ WEEKLY_RESET_MODE: "enabled" })).toThrow();
   });
 });

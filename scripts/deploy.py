@@ -129,7 +129,8 @@ def container_options(root, record, revision):
             "--env", "STATE_FILE=/data/reset/redemptions.json",
             "--env", "NOTIFICATION_STATE_FILE=/data/reset/notifications.sqlite",
             "--env", f"NOTIFICATION_TIMEZONE={config['timezone']}",
-            "--env", f"REDEEM_BEFORE_MINUTES={config['minutes']}"]
+            "--env", f"REDEEM_BEFORE_MINUTES={config['minutes']}",
+            "--env", f"WEEKLY_RESET_MODE={config['weekly_reset_mode']}"]
 
 
 def ephemeral(root, record, image, entrypoint, arguments, *, timeout=90):
@@ -197,6 +198,7 @@ def install(root, args):
         "codex_home": str(Path(args.codex_home or old_config.get("codex_home", "~/.codex")).expanduser().resolve()),
         "timezone": args.timezone or old_config.get("timezone", "America/Los_Angeles"),
         "minutes": args.redeem_before_minutes or old_config.get("minutes", 2),
+        "weekly_reset_mode": args.weekly_reset_mode or old_config.get("weekly_reset_mode", "auto"),
     }
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,90}", config["name"]):
         raise DeploymentError("--name 必须是有效 Docker 容器名（不超过 91 个字符）。")
@@ -328,6 +330,7 @@ def main():
     install_parser.add_argument("--codex-home", help="Codex 登录目录，默认 ~/.codex")
     install_parser.add_argument("--timezone", help="提醒时区，默认 America/Los_Angeles")
     install_parser.add_argument("--redeem-before-minutes", type=int, help="过期前多少分钟兑换，默认 2")
+    install_parser.add_argument("--weekly-reset-mode", choices=("off", "observe", "auto"), help="周额度耗尽时的兑换模式，默认 auto")
     install_parser.add_argument("--image", help="使用指定镜像，省略则构建当前源码")
     install_parser.add_argument("--no-login", action="store_true", help="缺少文件登录凭据时退出，不启动设备码登录")
     install_parser.add_argument("--health-timeout", type=int, default=45, help="启动后等待额度检查成功的秒数，默认 45")

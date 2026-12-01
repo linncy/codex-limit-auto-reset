@@ -5,6 +5,37 @@ import { accountSchema, consumeCreditSchema, rateLimitCreditsSchema, rpcMessageS
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
+export class CodexRpcError extends Error {
+  readonly httpStatus: number | undefined;
+  readonly retryAfterMs: number | undefined;
+
+  constructor({ code, message, data }: Extract<RpcMessage, { type: "error" }>["error"]) {
+    super(`Codex app-server RPC error ${code}: ${message}`);
+    const details = data && typeof data === "object" && !Array.isArray(data) ? data : undefined;
+    const statusInMessage =
+      message.match(/\b(?:HTTP(?: status)?|status(?: code)?)[ :=]+([45]\d{2})\b/i)?.[1] ??
+      message.match(/\b(401|429)\s+(?:Unauthorized|Too Many Requests)\b/i)?.[1];
+    this.httpStatus = [details?.httpStatus, details?.status, statusInMessage, code]
+      .filter((status) => typeof status === "number" || typeof status === "string")
+      .map(Number)
+      .find((status) => Number.isInteger(status) && status >= 400 && status < 600);
+    const headers = details?.headers;
+    const retryAfterHeader =
+      headers && typeof headers === "object" && !Array.isArray(headers)
+        ? Object.entries(headers).find(([name]) => name.toLowerCase() === "retry-after")?.[1]
+        : undefined;
+    const retryAfter = details?.retryAfterSeconds ?? details?.retryAfter ?? retryAfterHeader;
+    if (typeof retryAfter === "number" || typeof retryAfter === "string") {
+      const ms = Math.ceil(Number(retryAfter) * 1000);
+      if (Number.isSafeInteger(ms) && ms >= 0) this.retryAfterMs = ms;
+      else if (typeof retryAfter === "string") {
+        const date = Date.parse(retryAfter);
+        if (Number.isFinite(date)) this.retryAfterMs = Math.max(0, date - Date.now());
+      }
+    }
+  }
+}
+
 type PendingRequest = {
   readonly reject: (reason?: unknown) => void;
   readonly resolve: (value: unknown) => void;
@@ -53,7 +84,7 @@ export const createCodexClient = ({ command, clientInfo }: CodexClientOptions) =
       }
       pending.delete(message.id);
       if (message.type === "error") {
-        request.reject(Error(`Codex app-server RPC error ${message.error.code}: ${message.error.message}`));
+        request.reject(new CodexRpcError(message.error));
       } else {
         request.resolve(message.result);
       }
@@ -92,8 +123,8 @@ export const createCodexClient = ({ command, clientInfo }: CodexClientOptions) =
     stdin.write(`${JSON.stringify({ method: "initialized" })}\n`);
   };
 
-  const refreshAccount = async () => {
-    const response = await request("account/read", { refreshToken: true });
+  const refreshAccount = async (refreshToken = true) => {
+    const response = await request("account/read", { refreshToken });
     const account = accountSchema.parse(response);
     if (account.account?.type !== "chatgpt") {
       throw Error("Codex CLI is not authenticated with ChatGPT");

@@ -13,6 +13,16 @@ A small tool that monitors Codex rate-limit reset credits, sends Chirpy expiry r
 - After network or process failures, reconnect with exponential backoff from 1 minute to 6 hours. Known pending deadlines shorten the wait; inside the final 2 minutes, retry every 20 seconds.
 - Persist each request's idempotency key before sending it. Ambiguous failures reuse the same key, including after a restart and when the credit is temporarily missing or reported as redeeming/redeemed; definitive non-redemptions start a new logical attempt. Completed credits are not retried against stale account data.
 
+## Reset after weekly quota exhaustion
+
+The default `WEEKLY_RESET_MODE=auto` samples the seven-day Codex quota every 15 minutes and enables weekly redemption. `observe` logs when the weekly rule would redeem a credit. `off` uses the expiry schedule alone. The expiry rule runs in all three modes.
+
+The weekly rule requires at least two drops in the same weekly window within 120 minutes, ending at 0% remaining. Flat readings are allowed. An increase, a new weekly window, a restart, or a gap over 30 minutes clears the trend. For example, 12% → 9% → 9% → 0% qualifies. The monitor rereads the quota 20 seconds later and proceeds only if the same window is still exhausted and its natural reset is more than 30 minutes away. Every weekly request, including a retry after restart, requires a fresh reading of 0% without rounding. Readings older than 20 seconds must be refreshed before sending.
+
+The weekly rule uses the earliest available credit with a known expiry. When the expiry rule and the weekly rule select a credit together, one request covers both. The weekly rule reserves at most one credit for each reported weekly reset time. It retries uncertain results with the same request key, at 20-second intervals, for at most two minutes from the first reading at 0%. The credit expiry, natural reset guard, and server throttling can shorten that retry window. Chirpy reports the outcome or a confirmed exhaustion with no eligible credit. Routine quota reads reuse the current login session.
+
+To preview the rule in Compose, run `WEEKLY_RESET_MODE=observe docker compose up -d --build` and review the `Weekly quota sample` and `Weekly reset observed` logs. For a script-managed installation, use `bash install.sh --weekly-reset-mode observe`. To resume automatic weekly redemption, choose `auto`. Local runs can set the variable in `.env`.
+
 ## Chirpy reminders and reset results
 
 - Send expiry reminders at **48, 24, 12, 6, and 1 hour** before each available credit expires. Each message includes the credit ID, exact expiry time, time zone, and current remaining quota for each Codex window.
@@ -56,6 +66,7 @@ bash install.sh \
 | `--name NAME` | 容器名，默认 `codex-limit-auto-reset` |
 | `--timezone ZONE` | Chirpy 提醒时区，默认 `America/Los_Angeles` |
 | `--redeem-before-minutes N` | 到期前 N 分钟开始兑换，默认 2 |
+| `--weekly-reset-mode MODE` | 周额度耗尽时的处理方式。默认 `auto`，`observe` 记录判定，`off` 关闭周额度触发 |
 | `--image IMAGE` | 使用已有镜像；本地不存在则拉取。省略时构建源码，可用于指定版本或离线部署 |
 | `--no-login` | 无 `auth.json` 时退出，适合预先复制凭据后的无人值守安装 |
 | `--health-timeout N` | 启动后等待账户检查成功的秒数，默认 45 |
@@ -152,6 +163,7 @@ The following environment variables are available:
 | Variable | Default | Description |
 | --- | --- | --- |
 | `REDEEM_BEFORE_MINUTES` | `2` | Minutes before expiration to start redeeming |
+| `WEEKLY_RESET_MODE` | `auto` | Weekly-quota rule mode: `auto`, `observe`, or `off` |
 | `CODEX_BIN` | `codex` | Codex CLI command or path |
 | `STATE_FILE` | `.reset-state.json` | Persistent request state; Docker uses `/data/codex/.limit-auto-reset-state.json` |
 | `NOTIFICATION_STATE_FILE` | `${STATE_FILE}.notifications.sqlite` | Persistent reminder history and delivery queue; Docker persists it in the same credentials mount |

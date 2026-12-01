@@ -60,7 +60,14 @@ export const createResetNotifications = (
       }
       return nextInMs;
     },
-    result(credit: Credit, key: string, outcome: string, snapshot: RateLimitCredits | undefined, detail?: string) {
+    result(
+      credit: Credit,
+      key: string,
+      outcome: string,
+      snapshot: RateLimitCredits | undefined,
+      detail?: string,
+      weeklyResetsAtMs?: number,
+    ) {
       const succeeded = outcome === "reset" || outcome === "alreadyRedeemed";
       const checkedAt = now();
       const reason =
@@ -72,7 +79,9 @@ export const createResetNotifications = (
               ? "服务器确认该券此前已兑换（alreadyRedeemed）。"
               : outcome === "reset"
                 ? "服务器确认重置成功（reset）。"
-                : "本次重置请求失败，结果尚未确认；将使用原请求标识重试核实。";
+                : outcome === "weeklyUnconfirmed"
+                  ? "周额度自动兑换已停止，服务器结果尚未确认。"
+                  : "本次重置请求失败，结果尚未确认；将使用原请求标识重试核实。";
       store.enqueue({
         id: `result:${credit.id}:${key}:${outcome}`,
         creditId: credit.id,
@@ -83,12 +92,25 @@ export const createResetNotifications = (
         message: [
           `【Codex 重置${succeeded ? "成功" : "失败"}】`,
           `券：${credit.id}`,
+          ...(weeklyResetsAtMs === undefined
+            ? []
+            : ["触发原因：周额度持续下降至 0%。", `原周窗口重置时间：${formatTime(weeklyResetsAtMs)}`]),
           reason,
           ...(detail ? [`错误：${detail.slice(0, 200)}`] : []),
           `到期：${formatTime(credit.expiresAtMs)}`,
           `请求前额度：\n${describeUsage(snapshot)}`,
           `时间：${formatTime(checkedAt)}`,
         ].join("\n"),
+      });
+    },
+    weeklyNoCredit(resetsAtMs: number) {
+      store.enqueue({
+        id: `weekly-no-credit:${resetsAtMs}`,
+        kind: "weekly_no_credit",
+        outcome: "noCredit",
+        message: `【Codex 周额度已耗尽】\n周额度持续下降至 0%，当前没有可自动兑换的重置券。\n自然重置：${formatTime(resetsAtMs)}`,
+        createdAt: now(),
+        validUntil: resetsAtMs,
       });
     },
   };

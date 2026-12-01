@@ -19,6 +19,7 @@ const notifications = createResetNotifications(notificationStore, {
   timeZone: config.NOTIFICATION_TIMEZONE ?? "America/Los_Angeles",
 });
 console.log(`Automatically applying reset credits ${config.REDEEM_BEFORE_MINUTES} minute(s) before expiry.`);
+console.log(`Weekly quota reset mode: ${config.WEEKLY_RESET_MODE}.`);
 console.log("Chirpy reminders enabled: 48h, 24h, 12h, 6h, 1h before expiry, plus every reset result.");
 const jobs: Promise<void>[] = [];
 try {
@@ -35,6 +36,7 @@ try {
         }),
       store: createRedemptionStore(config.STATE_FILE),
       redeemBeforeMinutes: config.REDEEM_BEFORE_MINUTES,
+      weekly: { mode: config.WEEKLY_RESET_MODE, journal: notificationStore.weeklyRedemptions },
       signal: controller.signal,
       notifications,
     }),

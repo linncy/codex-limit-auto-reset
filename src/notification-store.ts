@@ -1,16 +1,15 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { createWeeklyRedemptions } from "./weekly-redemptions.ts";
 
 export type NotificationEvent = {
   id: string;
-  creditId: string;
-  kind: "expiry_reminder" | "reset_succeeded" | "reset_failed";
   outcome: string;
   message: string;
   createdAt: number;
   validUntil: number | null;
-};
+} & ({ creditId: string; kind: "expiry_reminder" | "reset_succeeded" | "reset_failed" } | { kind: "weekly_no_credit" });
 
 // One durable record is both the audit trail and the delivery queue. A unique
 // event ID prevents repeats across monitor checks, request replays and restarts.
@@ -27,6 +26,7 @@ export const createNotificationStore = (file: string) => {
     );
   `);
   return {
+    weeklyRedemptions: createWeeklyRedemptions(db),
     enqueue(event: NotificationEvent) {
       db.prepare(`INSERT OR IGNORE INTO notifications
         (id, event, created_at, valid_until, next_attempt_at) VALUES (?, ?, ?, ?, ?)`).run(

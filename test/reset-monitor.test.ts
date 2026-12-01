@@ -49,7 +49,7 @@ const harness = (response = snapshot(credit())) => {
     })),
   };
   const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const check = (notifications?: ResetNotifications) =>
+  const check = (notifications?: Parameters<typeof checkCredits>[0]["notifications"]) =>
     checkCredits({ client, store, redeemBeforeMinutes: 2, logger, ...(notifications ? { notifications } : {}) });
   return { client, entries, store, logger, check };
 };

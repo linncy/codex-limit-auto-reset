@@ -128,6 +128,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertLess(check, start)
         self.assertIn("unless-stopped", calls[start])
         self.assertIn("REDEEM_BEFORE_MINUTES=2", calls[start])
+        self.assertIn("WEEKLY_RESET_MODE=auto", calls[start])
         self.assertIn("--user", calls[start])
         self.assertEqual(json.loads((self.credentials / "auth.json").read_text()), {"test":"keep credentials"})
         self.assertTrue((self.root / "uninstall.sh").is_file())
@@ -155,13 +156,17 @@ class DeploymentTests(unittest.TestCase):
         self.assertFalse(self.root.exists())
 
     def test_upgrade_keeps_state_and_configuration(self):
-        self.assert_success(self.install("--timezone", "Asia/Shanghai", "--redeem-before-minutes", "2"))
+        self.assert_success(self.install("--timezone", "Asia/Shanghai", "--redeem-before-minutes", "2",
+                                         "--weekly-reset-mode", "observe"))
         (self.root / "state" / "redemptions.json").write_text("persistent key")
         previous = self.record()["revision"]
         self.assert_success(self.install())
         self.assertEqual((self.root / "state" / "redemptions.json").read_text(), "persistent key")
         self.assertEqual(self.record()["config"]["timezone"], "Asia/Shanghai")
         self.assertEqual(self.record()["config"]["minutes"], 2)
+        self.assertEqual(self.record()["config"]["weekly_reset_mode"], "observe")
+        startup = [call for call in self.state()["calls"] if "--detach" in call][-1]
+        self.assertIn("WEEKLY_RESET_MODE=observe", startup)
         self.assertNotEqual(self.record()["revision"], previous)
         self.assertEqual(list(self.state()["containers"]), ["codex-limit-auto-reset"])
 

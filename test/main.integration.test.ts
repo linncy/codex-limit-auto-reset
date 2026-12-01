@@ -130,6 +130,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
         CHIRPY_URL: `http://127.0.0.1:${address.port}/send_text`,
         CHIRPY_TOKEN: "integration-test-token",
         NOTIFICATION_STATE_FILE: join(directory, "notifications.sqlite"),
+        NOTIFICATION_TIMEZONE: "Asia/Kolkata",
         MOCK_REQUESTS: requests,
         MOCK_EXPIRES_AT: String(expiresAt),
         MOCK_WEEKLY: String(weekly),
@@ -146,6 +147,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   child.stderr.on("data", (data: Buffer) => {
     output += data.toString();
   });
+  const timestamp = String.raw`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+05:30`;
   try {
     await vi.waitFor(
       async () => {
@@ -158,6 +160,14 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
           ),
         ).toBe(true);
         expect(notifications.every((item) => item.token === "integration-test-token")).toBe(true);
+        expect(output).toMatch(new RegExp(`^${timestamp} Automatically applying reset credits`, "m"));
+        expect(output).toMatch(
+          new RegExp(
+            String.raw`^${timestamp} Account check succeeded; .* Next check: ${timestamp} \(local timer\)\.$`,
+            "m",
+          ),
+        );
+        expect(output).toMatch(new RegExp(`^${timestamp} Chirpy notification delivered:`, "m"));
         const calls = (await readFile(requests, "utf8"))
           .trim()
           .split("\n")
@@ -165,6 +175,9 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
         const consume = calls.filter((call) => call.method === "account/rateLimitResetCredit/consume");
         expect(consume).toHaveLength(1);
         if (weekly) {
+          expect(output).toMatch(
+            new RegExp(String.raw`^${timestamp} Weekly quota sample: .* resets at ${timestamp}\.$`, "m"),
+          );
           expect(consume[0].time).toBeLessThan(consume[0].expiresAt * 1000 - 120_000);
           expect(notifications.some((item) => item.text.includes("周额度持续下降至 0%"))).toBe(true);
           expect(calls.filter((call) => call.method === "account/read").map((call) => call.params)).toEqual([
@@ -188,9 +201,14 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       },
       { timeout: 5_000, interval: 20 },
     );
-    expect(output).toContain(
-      `integration-credit: ${scenario === "nothing-to-reset" ? "reset FAILED (nothingToReset)" : scenario === "uncertain-after-restart" ? "alreadyRedeemed" : "reset"}`,
-    );
+    const outcome =
+      scenario === "nothing-to-reset"
+        ? "reset FAILED (nothingToReset)"
+        : scenario === "uncertain-after-restart"
+          ? "alreadyRedeemed"
+          : "reset";
+    const resultLine = output.split("\n").find((line) => line.includes(`Credit integration-credit: ${outcome}`));
+    expect(resultLine).toMatch(new RegExp(`^${timestamp} `));
     const exit = once(child, "exit");
     child.kill("SIGTERM");
     expect(await exit).toEqual([0, null]);

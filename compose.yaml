@@ -7,5 +7,6 @@ services:
     environment:
       REDEEM_BEFORE_MINUTES: "2"
       WEEKLY_RESET_MODE: "${WEEKLY_RESET_MODE:-auto}"
+      NOTIFICATION_TIMEZONE: "${NOTIFICATION_TIMEZONE:-America/Los_Angeles}"
     volumes:
       - ${HOME}/.codex:/data/codex

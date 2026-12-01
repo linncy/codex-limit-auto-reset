@@ -4,6 +4,7 @@ import type { createCodexClient } from "./codex-client.ts";
 import { CodexRpcError } from "./codex-client.ts";
 import type { ConsumeCredit, RateLimitCredits } from "./codex-schemas.ts";
 import type { WeeklyResetMode } from "./config.ts";
+import { formatLogTime, type Logger } from "./logger.ts";
 import type { Redemption, RedemptionStore } from "./redemption-store.ts";
 import type { ResetNotifications } from "./reset-notifications.ts";
 import { REMINDER_HOURS } from "./reset-notifications.ts";
@@ -16,7 +17,6 @@ export const INITIAL_BACKOFF_MS = 60_000;
 const WEEKLY_SNAPSHOT_MAX_AGE_MS = 20_000;
 
 type Client = ReturnType<typeof createCodexClient>;
-type Logger = Pick<Console, "log" | "warn" | "error">;
 type Credit = { id: string; expiresAtMs: number };
 type MonitorNotifications = Omit<ResetNotifications, "weeklyNoCredit"> &
   Pick<Partial<ResetNotifications>, "weeklyNoCredit">;
@@ -208,7 +208,7 @@ export const checkCredits = async ({
         const selected = credits.find((candidate) => redemptions.has(candidate.id)) ?? available[0];
         if (weekly.mode === "observe") {
           logger.log(
-            `Weekly reset observed: ${selected ? `would redeem ${selected.id}` : "no eligible credit"}; window ${new Date(trigger.resetsAtMs).toISOString()}.`,
+            `Weekly reset observed: ${selected ? `would redeem ${selected.id}` : "no eligible credit"}; window ${formatLogTime(logger, trigger.resetsAtMs)}.`,
           );
         } else if (weekly.mode === "auto") {
           if (!selected) {
@@ -402,7 +402,7 @@ export const runMonitor = async ({
         });
         backoff = INITIAL_BACKOFF_MS;
         logger.log(
-          `Account check succeeded; ${lastSnapshot?.rateLimitResetCredits.availableCount ?? 0} available reset credits. Next check: ${new Date(now() + nextCheckInMs).toISOString()} (local timer).`,
+          `Account check succeeded; ${lastSnapshot?.rateLimitResetCredits.availableCount ?? 0} available reset credits. Next check: ${formatLogTime(logger, now() + nextCheckInMs)} (local timer).`,
         );
       } catch (error) {
         if (signal.aborted) break;

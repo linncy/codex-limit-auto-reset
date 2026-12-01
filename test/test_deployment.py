@@ -64,7 +64,7 @@ elif args[0] == "run":
             mounts.append({"Source":fields["source"],"Destination":fields["target"]})
     state["containers"][name]={"Name":"/"+name,"Config":{"Labels":labels},"State":{"Running":True,"Status":"running"},"Mounts":mounts}
 elif args[0] == "logs":
-    if not os.environ.get("FAKE_HEALTH_FAIL"): finish(message="Account check succeeded; 2 available reset credits.")
+    if not os.environ.get("FAKE_HEALTH_FAIL"): finish(message="2026-12-01T04:00:00.000-08:00 Account check succeeded; 2 available reset credits.")
     finish(message="Reset check failed; offline")
 elif args[0] in ("stop","start"):
     name=args[-1]

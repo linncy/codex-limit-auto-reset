@@ -328,7 +328,7 @@ def main():
         command.add_argument("--install-dir", default=str(default_root), help="安装目录（升级/卸载时使用同一目录）")
     install_parser.add_argument("--name", help="容器名，默认 codex-limit-auto-reset")
     install_parser.add_argument("--codex-home", help="Codex 登录目录，默认 ~/.codex")
-    install_parser.add_argument("--timezone", help="提醒时区，默认 America/Los_Angeles")
+    install_parser.add_argument("--timezone", help="提醒和应用日志时区，默认 America/Los_Angeles")
     install_parser.add_argument("--redeem-before-minutes", type=int, help="过期前多少分钟兑换，默认 2")
     install_parser.add_argument("--weekly-reset-mode", choices=("off", "observe", "auto"), help="周额度耗尽时的兑换模式，默认 auto")
     install_parser.add_argument("--image", help="使用指定镜像，省略则构建当前源码")

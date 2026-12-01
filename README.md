@@ -5,7 +5,7 @@ A small tool that monitors Codex rate-limit reset credits, sends Chirpy expiry r
 ## Scheduling and request frequency
 
 - On startup, read the available credits and their expiry times.
-- After a successful check, log the available credit count and the next check time in UTC. This confirms the account query succeeded and the local timer is waiting.
+- After a successful check, log the available credit count and the next check time in the configured time zone. This confirms the account query succeeded and the local timer is waiting.
 - Wait locally until `expiresAt - 120 seconds`. Do not redeem before that deadline.
 - Rescan for new credits once every 6 hours, or sooner when a known credit reaches a reminder or redemption deadline. There are no account requests while the local timer waits.
 - If started within the final 2 minutes, attempt the reset immediately. Never send a redemption for an expired credit.
@@ -33,7 +33,7 @@ To preview the rule in Compose, run `WEEKLY_RESET_MODE=observe docker compose up
 - Reminder deduplication and the notification outbox persist in SQLite beside the redemption state. After downtime, only the most recent overdue reminder is sent; future thresholds remain scheduled. Expired or superseded queued reminders are skipped. Result notifications remain queued even after credit expiry.
 - Chirpy sending runs independently of redemption, with a 10-second request timeout and retry backoff of 5, 10, 20 seconds up to 5 minutes. Delivery requires HTTP 200 with `{"msg":"success"}`. A process crash after remote delivery but before the local acknowledgement can cause a repeat delivery.
 
-The built-in Chirpy endpoint and token follow `~/agent-watchdog` and are bundled in `src/chirpy-defaults.ts`. Notifications use `POST /send_text` with `{token, text}` and an application User-Agent. Notification timestamps default to `America/Los_Angeles`.
+The built-in Chirpy endpoint and token follow `~/agent-watchdog` and are bundled in `src/chirpy-defaults.ts`. Notifications use `POST /send_text` with `{token, text}` and an application User-Agent. Chirpy messages and application logs use `NOTIFICATION_TIMEZONE`, which defaults to `America/Los_Angeles`. Each application log line starts with a timestamp including its UTC offset, for example `2026-12-01T04:15:00.123-08:00`.
 
 The service must be running and the machine's clock must be correct. The deadline schedules the attempt; network latency and server eligibility determine when and whether the reset succeeds. The tool cannot force a reset when the server returns `nothingToReset`. Credits without expiry details are not automatically redeemed.
 
@@ -64,7 +64,7 @@ bash install.sh \
 | `--install-dir DIR` | 默认 `${XDG_DATA_HOME:-$HOME/.local/share}/codex-limit-auto-reset`；自定义目录在升级／卸载时保持一致 |
 | `--codex-home DIR` | 凭据目录，默认 `~/.codex`；容器以执行脚本用户的 UID/GID 读写，自动刷新的凭据保存在此处 |
 | `--name NAME` | 容器名，默认 `codex-limit-auto-reset` |
-| `--timezone ZONE` | Chirpy 提醒时区，默认 `America/Los_Angeles` |
+| `--timezone ZONE` | Chirpy 提醒和应用日志时区，默认 `America/Los_Angeles` |
 | `--redeem-before-minutes N` | 到期前 N 分钟开始兑换，默认 2 |
 | `--weekly-reset-mode MODE` | 周额度耗尽时的处理方式。默认 `auto`，`observe` 记录判定，`off` 关闭周额度触发 |
 | `--image IMAGE` | 使用已有镜像；本地不存在则拉取。省略时构建源码，可用于指定版本或离线部署 |
@@ -142,7 +142,7 @@ Check both the container state and the last successful account query:
 
 ```sh
 docker compose ps --all
-docker compose logs --timestamps --tail 100
+docker compose logs --tail 100
 ```
 
 An exited container cannot redeem credits. With `restart: unless-stopped`, a container that was explicitly stopped stays stopped across Docker restarts. Start it again with `docker compose up -d`.
@@ -167,7 +167,7 @@ The following environment variables are available:
 | `CODEX_BIN` | `codex` | Codex CLI command or path |
 | `STATE_FILE` | `.reset-state.json` | Persistent request state; Docker uses `/data/codex/.limit-auto-reset-state.json` |
 | `NOTIFICATION_STATE_FILE` | `${STATE_FILE}.notifications.sqlite` | Persistent reminder history and delivery queue; Docker persists it in the same credentials mount |
-| `NOTIFICATION_TIMEZONE` | `America/Los_Angeles` | Time zone used in Chirpy messages |
+| `NOTIFICATION_TIMEZONE` | `America/Los_Angeles` | Time zone used in Chirpy messages and application logs |
 | `CHIRPY_URL` | Bundled endpoint | Optional endpoint override, also used for local integration tests |
 | `CHIRPY_TOKEN` | Bundled token | Optional token override |
 

@@ -1,4 +1,5 @@
 import type { RateLimitCredits } from "./codex-schemas.ts";
+import { formatLogTime, type Logger } from "./logger.ts";
 
 const MINUTE_MS = 60_000;
 export const WEEKLY_POLL_MS = 15 * MINUTE_MS;
@@ -41,7 +42,7 @@ export type WeeklyTrigger = {
   retryUntilMs: number;
 };
 
-export const createWeeklyTrend = (logger: Pick<Console, "log">) => {
+export const createWeeklyTrend = (logger: Pick<Logger, "log" | "formatTime">) => {
   let samples: Sample[] = [];
   let nextSampleAt = -Infinity;
   let lastReadAt = -Infinity;
@@ -85,7 +86,7 @@ export const createWeeklyTrend = (logger: Pick<Console, "log">) => {
       return confirmed;
     }
     logger.log(
-      `Weekly quota sample: ${window.remaining}% remaining; resets at ${new Date(window.resetsAtMs).toISOString()}.`,
+      `Weekly quota sample: ${window.remaining}% remaining; resets at ${formatLogTime(logger, window.resetsAtMs)}.`,
     );
 
     const last = samples.at(-1);
